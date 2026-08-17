@@ -5,6 +5,8 @@ import { ArrowRight, ArrowUp, ArrowUpRight, Clock, Layers } from "lucide-react";
 import Button from "../../components/Button";
 import Upload from "../../components/upload";
 import { useNavigate } from "react-router";
+import { useState } from "react";
+import { createProject } from "../../lib/puter.action";
 
 export function meta({}: Route.MetaArgs) {
   return [
@@ -15,10 +17,32 @@ export function meta({}: Route.MetaArgs) {
 
 export default function Home() {
   const navigate = useNavigate();
+  const [projects, setProjects] = useState<DesignItem[]>([]);
+
   const handleUploadComplete = async (base64Image: string) => {
     const newId = Date.now().toString(); // Generate a unique ID based on the current timestamp
+    const name = `Residence ${newId}`;
+    const newItem = {
+      id: newId, name, sourceImage: base64Image, renderedImage: undefined,
+      timestamp: Date.now()
+    }
 
-    navigate(`/visualizer/${newId}`); // Navigate to the visualizer route with the new ID and pass the base64 data in state
+    const saved = await createProject({ item: newItem, visibility: 'private'});
+    
+    if(!saved) {
+      console.error("Failed to create project");
+      return false;
+    }
+
+    setProjects((prev) => [newItem, ...prev]);
+
+    navigate(`/visualizer/${newId}`, {
+      state: {
+        initialImage: saved.sourceImage,
+        initialRender: saved.renderedImage || null,
+        name
+      }
+    }); // Navigate to the visualizer route with the new ID and pass the base64 data in state
 
     return true;
   }
@@ -72,9 +96,10 @@ export default function Home() {
               </div>
               </div>
               <div className="projects-grid">
-                <div className="project-card group">
+                {projects.map(({id, name, renderedImage, sourceImage, timestamp}) => (
+                    <div className="project-card group">
                   <div className="preview">
-                    <img src="https://roomify-mlhuk267-dfwu1i.puter.site/projects/1770803585402/rendered.png" alt="Project Preview" />
+                    <img src={renderedImage || sourceImage} alt="Project" />
                     <div className="badge">
                       Community
                       </div>
@@ -82,10 +107,10 @@ export default function Home() {
 
                   <div className="card-body">
                       <div>
-                        <h3>Project Manhatten</h3>
+                        <h3>{name}</h3>
                         <div className="meta">
                           <Clock size={16} className="icon" />
-                          <span>{new Date('01.01.2027').toLocaleDateString()}</span>
+                          <span>{new Date(timestamp).toLocaleDateString()}</span>
                           <span>By Azaam</span>
                         </div>
                       </div>
@@ -94,6 +119,8 @@ export default function Home() {
                       </div>
                     </div>
                 </div>
+                ))}
+                
             </div>
           </div>
         </section>
